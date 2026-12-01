@@ -121,7 +121,17 @@ Create a GitHub environment named `Production` with these secrets:
 - `PICKNIC_POSTGRES_PASSWORD`
 - `PICKNIC_WORKOS_CLIENT_ID`, `PICKNIC_WORKOS_API_KEY`, and `PICKNIC_WORKOS_COOKIE_PASSWORD`
 
-Add `PICKNIC_WORKOS_REDIRECT_URI` as an environment variable containing the complete public callback URL, such as `https://picknic.example.com/callback`. Set `PICKNIC_AI_MODEL` to override the default model and `PICKNIC_AI_ALLOWED_MODELS` to
+Add `PICKNIC_WORKOS_REDIRECT_URI` as an environment variable containing the complete public callback URL, such as `https://picknic.example.com/callback`.
+
+### Optional MCP OAuth (WorkOS CIMD / DCR)
+
+Picknic exposes a Streamable HTTP MCP server at `/api/mcp` with RFC 9728 Protected Resource Metadata at `/.well-known/oauth-protected-resource/api/mcp`. To enable it:
+
+- **Local development:** Set the Aspire secret `Parameters:workos-authkit-domain` to your WorkOS AuthKit domain (e.g. `https://<your-tenant>.authkit.app`).
+- **Production:** Set the `PICKNIC_WORKOS_AUTHKIT_DOMAIN` environment variable in the `Production` GitHub environment.
+- **WorkOS Dashboard:** Enable Dynamic Client Registration (DCR) / Client ID Metadata Documents (CIMD) for MCP and register a Resource Indicator matching `<public-origin>/api/mcp` (or `http://localhost:5333/api/mcp` for local dev). Without `WORKOS_AUTHKIT_DOMAIN`, `/api/mcp` fails closed with `503`.
+
+Set `PICKNIC_AI_MODEL` to override the default model and `PICKNIC_AI_ALLOWED_MODELS` to
 allow additional model IDs (comma-separated). The manual deployment form also accepts
 `ai_model` and `ai_allowed_models` overrides for that deployment. With no overrides, only
 `gpt-5.6-luna` is enabled. The deployed `ai-proxy` uses the persistent `picknic-cliproxy-auth` Docker volume; complete its Codex device login on the Docker host before using AI recipe import. Picknic checks the proxy model catalog and only renders the import control when an approved text model is available. If the default is unavailable, the user must explicitly choose an approved alternative.

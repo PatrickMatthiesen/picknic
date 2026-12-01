@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { AppPageShell } from "@/app/_components/page-shell";
 import { requireAppAuthContext, resolveActiveMembership } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { listRecipeCaptures } from "@/lib/recipe-captures";
 import { RecipeCapturesClient } from "./recipe-captures-client";
 
@@ -15,6 +16,7 @@ export default async function RecipeCapturesPage() {
 
   return (
     <AppPageShell
+      cookingScope={membership ? makeCookingScope(userId, membership.householdId) : undefined}
       currentPath="/recipes/captures"
       title="Recipe photo inbox"
       maxWidthClassName="max-w-3xl"

@@ -4,6 +4,7 @@ import { AppNav } from "@/app/_components/app-nav";
 import { RecipeEditorClient, type RecipeDraft } from "@/app/recipes/new/recipe-editor-client";
 import { getAiRecipeImportStatus } from "@/lib/ai-config";
 import { requireAppAuthContext, resolveActiveMembership } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = { params: Promise<{ recipeId: string }> };
@@ -59,5 +60,5 @@ export default async function EditRecipePage({ params }: PageProps) {
     instructionComponents: instructionComponents.length ? instructionComponents : [{ id: "instruction-component-initial", name: "", steps: [] }],
   };
   const aiRecipeImport = await getAiRecipeImportStatus();
-  return <main className="app-theme-page app-shell recipe-authoring-shell"><AppNav currentPath="/recipes" /><RecipeEditorClient aiRecipeImportEnabled={aiRecipeImport.available} aiRecipeImportModel={aiRecipeImport.model} aiRecipeImportModels={aiRecipeImport.models} initialDraft={draft} recipeId={recipeId} /></main>;
+  return <main className="app-theme-page app-shell recipe-authoring-shell"><AppNav cookingScope={makeCookingScope(userId, membership.householdId)} currentPath="/recipes" /><RecipeEditorClient aiRecipeImportEnabled={aiRecipeImport.available} aiRecipeImportModel={aiRecipeImport.model} aiRecipeImportModels={aiRecipeImport.models} initialDraft={draft} recipeId={recipeId} /></main>;
 }

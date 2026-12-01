@@ -1,7 +1,7 @@
-#:package Aspire.Hosting.Docker@13.5.0-preview.1.26365.1
-#:package Aspire.Hosting.JavaScript@13.5.0-preview.1.26365.1
-#:sdk Aspire.AppHost.Sdk@13.5.0-preview.1.26365.1
-#:package Aspire.Hosting.PostgreSQL@13.5.0-preview.1.26365.1
+#:package Aspire.Hosting.Docker@17.1.0-preview.1.26574.7
+#:package Aspire.Hosting.JavaScript@17.1.0-preview.1.26574.7
+#:sdk Aspire.AppHost.Sdk@17.1.0-preview.1.26574.7
+#:package Aspire.Hosting.PostgreSQL@17.1.0-preview.1.26574.7
 #:package CommunityToolkit.Aspire.Hosting.Bun@13.1.2-beta.518
 #:package Npgsql@10.0.3
 // Npgsql@10.0.3 fixes a bug that prevents aspire from reading health of the postgres container.
@@ -33,6 +33,9 @@ var workosClientId = builder.AddParameter("workos-client-id");
 var workosApiKey = builder.AddParameter("workos-api-key", secret: true);
 var workosCookiePassword = builder.AddParameter("workos-cookie-password", secret: true);
 var workosRedirectUri = builder.AddParameter("workos-redirect-uri");
+var workosAuthkitDomain = builder.Configuration["Parameters:workos-authkit-domain"]
+    ?? builder.Configuration["Parameters:workos_authkit_domain"]
+    ?? "";
 
 var postgres = builder.AddPostgres("postgres")
     .WithImageTag("18.7")
@@ -75,6 +78,7 @@ var web = builder.AddNextJsApp("web", "../web")
     .WithEnvironment("WORKOS_API_KEY", workosApiKey)
     .WithEnvironment("WORKOS_COOKIE_PASSWORD", workosCookiePassword)
     .WithEnvironment("NEXT_PUBLIC_WORKOS_REDIRECT_URI", workosRedirectUri)
+    .WithEnvironment("WORKOS_AUTHKIT_DOMAIN", workosAuthkitDomain)
     .WaitFor(aiProxy)
     .WaitForCompletion(migrations);
 

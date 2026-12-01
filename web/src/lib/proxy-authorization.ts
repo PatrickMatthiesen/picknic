@@ -5,7 +5,7 @@ export function isUnauthenticatedApiRequest(request: NextRequest, user: unknown)
   return request.nextUrl.pathname.startsWith("/api/") && !user;
 }
 
-const protectedPagePrefixes = ["/recipes", "/planner", "/cook", "/shopping-list", "/pantry", "/profile"];
+const protectedPagePrefixes = ["/recipes", "/planner", "/cook", "/shopping-list", "/pantry", "/household", "/profile"];
 
 export function isUnauthenticatedProtectedPage(request: NextRequest, user: unknown): boolean {
   return (

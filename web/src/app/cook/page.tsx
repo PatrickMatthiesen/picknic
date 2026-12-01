@@ -4,13 +4,15 @@ import { ArrowLeft, CalendarDays, ChefHat } from "lucide-react";
 import { RecipeVisibility } from "@prisma/client";
 import { RecipeImage } from "@/app/_components/recipe-image";
 import { CookSessionClient } from "@/app/cook/cook-session-client";
+import { CookingTableClient } from "@/app/cook/cooking-table-client";
 import { cookPlannerHref } from "./cook-links";
 import { requireAppAuthContext, resolveActiveMembership } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { getDateKey, parseDateKey } from "@/lib/meal-plan";
 import { prisma } from "@/lib/prisma";
 import { readRecipeSnapshot, type RecipeSnapshotIngredient, type RecipeSnapshotStep } from "@/lib/recipe-revisions";
 
-type PageProps = { searchParams: Promise<{ date?: string; entry?: string; recipe?: string }> };
+type PageProps = { searchParams: Promise<{ date?: string; entry?: string; recipe?: string; servings?: string }> };
 
 type CookRecipeSource = {
   id: string;
@@ -68,10 +70,22 @@ export default async function CookPage({ searchParams }: PageProps) {
       const revision = revisionId ? await prisma.recipeRevision.findFirst({ where: { id: revisionId, recipeId: recipe.id } }) : null;
       if ((recipe.householdId === membership.householdId && !recipe.deletedAt) || revision) {
         const display = revision ? readRecipeSnapshot(revision.snapshot) : recipe;
-        return <CookSessionClient key={`standalone:${recipe.id}:${revision?.id ?? "live"}`} dateKey={dateKey} entryId={`standalone:${recipe.id}:${revision?.id ?? "live"}`} imageUrl={display.imageUrl} mealType="COOK NOW" recipe={toCookRecipe(recipe.id, display)} recipeRevisionId={revision?.id ?? recipe.id} servingsOverride={null} />;
+        const parsedServings = search.servings ? Number(search.servings) : NaN;
+        const servingsOverride = Number.isFinite(parsedServings) && parsedServings > 0 && parsedServings <= 200
+          ? Math.round(parsedServings * 10) / 10
+          : null;
+        return <CookSessionClient cookingScope={makeCookingScope(userId, membership.householdId)} key={`standalone:${recipe.id}:${revision?.id ?? "live"}:${servingsOverride ?? "base"}`} dateKey={dateKey} entryId={`standalone:${recipe.id}:${revision?.id ?? "live"}`} imageUrl={display.imageUrl} mealType="COOK NOW" recipe={toCookRecipe(recipe.id, display)} recipeRevisionId={revision?.id ?? recipe.id} servingsOverride={servingsOverride} />;
       }
     }
   }
+  if (!search.recipe && !search.entry && !search.date) {
+    return (
+      <CookingTableClient
+        cookingScope={makeCookingScope(userId, membership.householdId)}
+      />
+    );
+  }
+
   const plannedEntries = await prisma.mealPlanEntry.findMany({
     where: { date: { gte: new Date(`${dateKey}T00:00:00.000Z`), lt: new Date(`${dateKey}T23:59:59.999Z`) }, mealPlan: { householdId: membership.householdId } },
     include: {
@@ -87,6 +101,7 @@ export default async function CookPage({ searchParams }: PageProps) {
     const recipe = getCookRecipe(selected);
     return (
       <CookSessionClient
+        cookingScope={makeCookingScope(userId, membership.householdId)}
         dateKey={dateKey}
         entryId={selected.id}
         imageUrl={recipe.imageUrl}

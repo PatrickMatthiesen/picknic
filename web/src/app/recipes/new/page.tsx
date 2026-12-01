@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAppAuthContext, resolveActiveMembership } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { getAiRecipeImportStatus } from "@/lib/ai-config";
 import { AppNav } from "@/app/_components/app-nav";
 import { prisma } from "@/lib/prisma";
@@ -45,7 +46,7 @@ export default async function NewRecipePage({ searchParams }: { searchParams: Pr
   const aiRecipeImport = capture ? null : await getAiRecipeImportStatus();
   return (
     <main className="app-theme-page app-shell recipe-authoring-shell">
-      <AppNav currentPath="/recipes" />
+      <AppNav cookingScope={makeCookingScope(userId, membership.householdId)} currentPath="/recipes" />
       <RecipeEditorClient
         aiRecipeImportEnabled={aiRecipeImport?.available}
         aiRecipeImportModel={aiRecipeImport?.model}

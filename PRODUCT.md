@@ -6,33 +6,35 @@ product
 
 ## Users
 
-Picknic is for households, couples, and individuals who want a low-friction way to decide what to eat and coordinate meals for the week. Users may have a mature recipe collection or only a few recipes of their own. They need the app to work comfortably on phones and tablets in the kitchen, and with a mouse or trackpad during longer planning sessions.
+Picknic is for home cooks, couples, and households who want one warm, reliable place for everything recipes: deciding what to make tonight, finding something low-effort when energy is low, discovering sauces or sides to pair with a dish already in progress, and keeping old favorites and family recipes close at hand. It must feel natural on phones and tablets in the kitchen and effortless on desktop.
 
 ## Product Purpose
 
-Picknic makes weekly meal planning easy. It supports that primary workflow with an effortless place to save, refine, and reuse recipes, then turn planned meals into practical shopping and pantry workflows. Recipes can optionally be shared publicly so people with small personal collections can discover and use recipes contributed by others.
+Picknic is a **recipe-first personal and household cookbook** with lightweight meal planning and grocery lists built alongside it.
 
-Success means a household can move from deciding what to eat to a usable weekly plan with minimal effort, while gradually building a recipe collection that becomes more useful over time.
+1. **Recipes are the center of gravity.** Picknic is where you go to browse visually, get inspiration, search by ingredient or mood, and actually cook from your collection.
+2. **Zero-friction recipe capture.** Users are too busy to type recipes by hand. Adding a recipe should work effortlessly from a URL, a photo, pasted text, or directly from an AI assistant via MCP.
+3. **Best-in-class recipe ergonomics.** Recipes should do the practical kitchen math other apps miss: automatic metric ↔ US unit conversion with sensible culinary rounding, flexible scaling for any number of people (e.g. 5), package-aware scaling so you can match what you bought (e.g. a 500 g pack of pasta or meat), and first-class recipe components (dough, sauce, topping) that also help you find add-ons for other dishes.
+4. **Planning & groceries on the side.** Pick a few recipes for the week, and let Picknic assemble the grocery list in one go—without turning the entire app into a weekly spreadsheet.
 
 ## Brand Personality
 
-Hyggelig, effortless, and readable. Picknic should feel welcoming and familiar without becoming visually busy. Its tone should be calm, practical, and warm rather than corporate or performatively clever.
-
-A future redesign may draw from the tactile familiarity of well-used, brown-paged family cookbooks, interpreted through a modern product interface. Rustic or scrapbook-like influences are valid possibilities when they support clarity and do not overwhelm the workflow.
+Warm, familiar, and well-loved—like an old, used family cookbook brought cleanly into the present. Soft without being mushy; structured without feeling sterile or corporate; playful in its typography (with a quiet hint of handwritten notes where personal notes actually exist) without ever adding clutter or decoration for its own sake.
 
 ## Anti-references
 
-- Busy enterprise dashboards that expose every capability at once and make ordinary household tasks feel administrative.
-- Generic glass-gradient SaaS styling that prioritizes visual effects over legibility, familiarity, and the food-planning workflow.
+- Muted, low-contrast "AI SaaS" UIs full of nested rounded cards and timid pastel accents.
+- Enterprise-style dashboards or heavy weekly spreadsheets that bury the recipes.
+- Fake paper textures, faux stains, or invented metadata/badges that bloat the page.
 
 ## Design Principles
 
-1. Make the weekly plan the center of gravity. Recipes, pantry data, and shopping lists should lead naturally into planning meals rather than competing with it.
-2. Keep essential actions obvious and reveal depth contextually. Advanced and secondary actions may appear on hover or focus, but must remain discoverable and usable on touch devices.
-3. Reduce the effort of building a useful recipe collection. Saving, improving, reusing, and optionally sharing a recipe should feel like one continuous workflow.
-4. Prefer household familiarity over software ceremony. Use plain language and recognizable interactions so the tool feels comfortable in everyday life.
-5. Design for the kitchen and the sofa. Core workflows must remain readable and efficient across phones, tablets, trackpads, and desktop screens.
+1. **Recipes first, planning alongside.** Opening Picknic puts your recipes front and center. Meal planning and groceries stay one click away and never overwhelm the cookbook experience.
+2. **Real contrast, warm restraint.** Use warm linen paper, deep espresso ink, and rich oxblood accents. Let food photography carry most of the color.
+3. **No card soup.** Prefer borderless photo grids, open cookbook spreads, and quiet hairline rules over boxed cards and pill clutter.
+4. **Only show what's real.** Keep metadata lean and honest. Show handwritten notes only when the recipe actually has notes; show component tabs only when a recipe has components.
+5. **Kitchen-ready ergonomics.** Every control—unit switching, servings steppers, package snapping, and Cook mode—must be legible, touch-friendly, and fast with wet hands or on a sofa.
 
 ## Accessibility & Inclusion
 
-There is no formal WCAG conformance target at this stage. Maintain practical foundations such as readable type, adequate contrast, touch-friendly controls, visible focus behavior, reduced-motion support, and semantic interaction patterns so accessibility can be strengthened without redesigning the product from scratch.
+Maintain strong practical foundations: WCAG AA normal-text contrast (4.5:1+) on interactive actions in both light and dark themes, readable type, touch-friendly targets, visible focus rings, reduced-motion support, and semantic HTML.

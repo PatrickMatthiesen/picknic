@@ -4,8 +4,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAppAuthContext, resolveActiveMembership } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { prisma } from "@/lib/prisma";
 import { AppPageShell } from "@/app/_components/page-shell";
+import "@/app/shopping-list/shopping.css";
 import { getUnitStorageKey, normalizeUnitInput } from "@/lib/units";
 import { PantrySaveButton } from "./pantry-save-button";
 
@@ -177,8 +179,17 @@ export default async function PantryPage({ searchParams }: { searchParams: Promi
 
   return (
     <AppPageShell
-      currentPath="/pantry"
+      cookingScope={makeCookingScope(userId, householdId)}
+      currentPath="/shopping-list"
       title="Pantry"
+      maxWidthClassName="max-w-5xl"
+      headerChildren={
+        <nav className="shopping-modes" aria-label="Groceries and pantry">
+          <Link href="/shopping-list">This week</Link>
+          <Link href="/shopping-list?list=standalone">Standalone</Link>
+          <Link aria-current="page" href="/pantry">Pantry</Link>
+        </nav>
+      }
     >
       {search.saved ? <p role="status" className="app-theme-muted">Pantry updated.</p> : null}
       <section className="pantry-working-list" aria-labelledby="pantry-stock-title">
@@ -189,9 +200,6 @@ export default async function PantryPage({ searchParams }: { searchParams: Promi
             <Link aria-current={search.view === "soon" ? "page" : undefined} className={search.view === "soon" ? "is-active" : undefined} href="/pantry?view=soon">Use soon</Link>
           </nav>
         </header>
-        {visibleItems.length === 0 && (
-          <p className="app-theme-muted pantry-empty">{search.view === "soon" ? "Nothing is due to be used in the next seven days." : "Your pantry is empty. Add an ingredient to start."}</p>
-        )}
         <details className="pantry-add">
           <summary className="app-theme-primary-button">
             <span className="pantry-add-open"><Plus size={16} aria-hidden="true" /> Add item</span>
@@ -205,42 +213,66 @@ export default async function PantryPage({ searchParams }: { searchParams: Promi
             <PantrySaveButton />
           </form>
         </details>
-        {visibleItems.map((item) => (
-              <article className="pantry-working-row" key={item.id}>
-                <div className="pantry-item-summary">
-                  <p className="text-sm font-medium">{item.ingredientName}</p>
-                  <p className="app-theme-muted text-sm">{item.quantity.toString()} {item.unit}</p>
-                  {item.expiresAt ? <p className="app-theme-muted text-xs">{item.expiresAt <= useSoonCutoff ? "Use soon · " : "Use by "}{item.expiresAt.toLocaleDateString()}</p> : null}
-                </div>
 
-                <details className="pantry-row-edit">
-                  <summary>Edit<span className="sr-only"> {item.ingredientName}</span><ChevronDown size={14} aria-hidden="true" /></summary>
-                  <div className="pantry-edit-fields">
-                    <form action={updateQuantity}>
-                      <input name="itemId" type="hidden" value={item.id} />
-                      <label>Quantity
-                        <input className="app-theme-input pantry-edit-quantity" defaultValue={item.quantity.toString()} min={0} name="quantity" step="0.01" type="number" />
-                      </label>
-                      <button className="app-theme-secondary-button" type="submit">Update qty</button>
-                    </form>
-                    <form action={updateExpiry}>
-                      <input name="itemId" type="hidden" value={item.id} />
-                      <label>Use by
-                        <input className="app-theme-input" name="expiresAt" type="date" defaultValue={item.expiresAt?.toISOString().slice(0, 10) ?? ""} />
-                      </label>
-                      <button className="app-theme-secondary-button" type="submit">Save date</button>
-                    </form>
-
-                    {membership?.role === MembershipRole.OWNER ? (
-                      <form action={removePantryItem}>
-                        <input name="itemId" type="hidden" value={item.id} />
-                        <button className="app-theme-secondary-button" type="submit">Remove</button>
-                      </form>
+        <div className="paper-sheet">
+          <header className="paper-sheet-header">
+            <h2>{search.view === "soon" ? "Use soon" : "Pantry stock"}</h2>
+            <span className="paper-sheet-count">
+              {visibleItems.length} {visibleItems.length === 1 ? "item" : "items"}
+            </span>
+          </header>
+          {visibleItems.length === 0 ? (
+            <p className="app-theme-muted pantry-empty">
+              {search.view === "soon"
+                ? "Nothing is due to be used in the next seven days."
+                : "Your pantry is empty. Add an ingredient to start."}
+            </p>
+          ) : (
+            <div className="pantry-sheet-rows">
+              {visibleItems.map((item) => (
+                <article className="pantry-working-row" key={item.id}>
+                  <div className="pantry-item-summary">
+                    <p className="text-sm font-medium">{item.ingredientName}</p>
+                    <p className="app-theme-muted text-sm">{item.quantity.toString()} {item.unit}</p>
+                    {item.expiresAt ? (
+                      <p className="app-theme-muted text-xs">
+                        {item.expiresAt <= useSoonCutoff ? "Use soon · " : "Use by "}
+                        {item.expiresAt.toLocaleDateString()}
+                      </p>
                     ) : null}
                   </div>
-                </details>
-              </article>
-        ))}
+
+                  <details className="pantry-row-edit">
+                    <summary>Edit<span className="sr-only"> {item.ingredientName}</span><ChevronDown size={14} aria-hidden="true" /></summary>
+                    <div className="pantry-edit-fields">
+                      <form action={updateQuantity}>
+                        <input name="itemId" type="hidden" value={item.id} />
+                        <label>Quantity
+                          <input className="app-theme-input pantry-edit-quantity" defaultValue={item.quantity.toString()} min={0} name="quantity" step="0.01" type="number" />
+                        </label>
+                        <button className="app-theme-secondary-button" type="submit">Update qty</button>
+                      </form>
+                      <form action={updateExpiry}>
+                        <input name="itemId" type="hidden" value={item.id} />
+                        <label>Use by
+                          <input className="app-theme-input" name="expiresAt" type="date" defaultValue={item.expiresAt?.toISOString().slice(0, 10) ?? ""} />
+                        </label>
+                        <button className="app-theme-secondary-button" type="submit">Save date</button>
+                      </form>
+
+                      {membership?.role === MembershipRole.OWNER ? (
+                        <form action={removePantryItem}>
+                          <input name="itemId" type="hidden" value={item.id} />
+                          <button className="app-theme-secondary-button" type="submit">Remove</button>
+                        </form>
+                      ) : null}
+                    </div>
+                  </details>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
     </AppPageShell>
   );

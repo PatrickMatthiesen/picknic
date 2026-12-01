@@ -7,6 +7,7 @@ import { AppPageShell } from "@/app/_components/page-shell";
 import { RecipeSearchForm } from "@/app/_components/recipe-search-form";
 import { RecipeImage } from "@/app/_components/recipe-image";
 import { requireAppAuthContext, resolveActiveMembership } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { addUtcDays, getDateKey, getWeekStartUtc, MAX_PLANNED_SERVINGS, parseDateKey, parsePlannedServings, toUtcDate } from "@/lib/meal-plan";
 import { prisma } from "@/lib/prisma";
 import { formatMealType } from "@/lib/recipe-display";
@@ -273,6 +274,7 @@ export default async function PlannerPage({ searchParams }: PageProps) {
     const visibleRecipes = recipePage.items;
     return (
       <AppPageShell
+        cookingScope={makeCookingScope(userId, membership.householdId)}
         currentPath="/planner"
         title={`Pick a recipe for ${formatMealType(selectedMealType).toLowerCase()}`}
         subtitle={selectedDay.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
@@ -376,6 +378,7 @@ export default async function PlannerPage({ searchParams }: PageProps) {
 
   return (
     <AppPageShell
+      cookingScope={makeCookingScope(userId, membership.householdId)}
       currentPath="/planner"
       title="Plan your week"
       subtitle={`${dateLabel(weekStart)} – ${dateLabel(weekEnd)}`}

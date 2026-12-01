@@ -3,6 +3,7 @@ import { AppNav } from "@/app/_components/app-nav";
 
 type AppPageShellProps = {
   currentPath: string;
+  cookingScope?: string;
   title: ReactNode;
   subtitle?: ReactNode;
   eyebrow?: ReactNode;
@@ -13,6 +14,7 @@ type AppPageShellProps = {
 
 export function AppPageShell({
   currentPath,
+  cookingScope,
   title,
   subtitle,
   eyebrow,
@@ -21,9 +23,9 @@ export function AppPageShell({
   children,
 }: AppPageShellProps) {
   return (
-    <main className="app-theme-page app-shell">
-      <AppNav currentPath={currentPath} />
-      <div className={`app-content ${maxWidthClassName}`}>
+    <div className="app-theme-page app-shell">
+      <AppNav cookingScope={cookingScope} currentPath={currentPath} />
+      <main className={`app-content ${maxWidthClassName}`}>
         <header className="app-page-header">
           <div className="min-w-0">
             {eyebrow ? <p className="app-theme-muted mb-1 text-sm">{eyebrow}</p> : null}
@@ -33,7 +35,7 @@ export function AppPageShell({
           {headerChildren ? <div className="app-page-actions">{headerChildren}</div> : null}
         </header>
         <div className="app-page-body">{children}</div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

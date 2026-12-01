@@ -1,16 +1,19 @@
 import { RecipeVisibility } from "@prisma/client";
-import { BellRing, Bookmark, CalendarPlus, Clock3, CopyPlus, Globe2, Pencil, Users } from "lucide-react";
+import { Bookmark, CopyPlus, Globe2, Pencil, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { AppPageShell } from "@/app/_components/page-shell";
+import { AppNav } from "@/app/_components/app-nav";
 import { RecipeImage } from "@/app/_components/recipe-image";
 import { RecipeIngredientsClient } from "@/app/recipes/[recipeId]/recipe-ingredients-client";
 import { requireAppAuthContext, resolveActiveMembership } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { groupIngredientsByComponent } from "@/lib/ingredients";
 import { prisma } from "@/lib/prisma";
+import { getSupportedRecipeImageUrl } from "@/lib/recipe-display";
 import { createRecipeRevision, ensureRecipeRevision, readRecipeSnapshot } from "@/lib/recipe-revisions";
 import { groupRecipeSteps } from "@/lib/recipe-steps";
+import "./recipe-detail.css";
 
 type PageProps = { params: Promise<{ recipeId: string }> };
 
@@ -291,55 +294,141 @@ export default async function RecipeDetailPage({ params }: PageProps) {
     redirect(`/recipes/${fork.id}/edit`);
   }
 
-  return (
-    <AppPageShell
-      currentPath="/recipes"
-      title={<span className="recipe-title">{recipe.title}</span>}
-      subtitle={recipe.description ?? "A household recipe ready for this week."}
-      headerChildren={
-        <div className="recipe-detail-actions">
-          <Link className="app-theme-primary-button" href={`/cook?recipe=${recipe.id}`}><CalendarPlus size={17} /> Cook now</Link>
-          <Link className="app-theme-secondary-button" href={`/planner?${canReadLive ? "" : "view=saved&"}q=${encodeURIComponent(recipe.title)}`}><CalendarPlus size={17} /> Plan</Link>
-          {!recipe.deletedAt || recipe.saves.length ? <form action={toggleSave}><button className="app-theme-secondary-button" type="submit"><Bookmark fill={recipe.saves.length ? "currentColor" : "none"} size={17} />{recipe.saves.length ? "Saved" : "Save recipe"}</button></form> : null}
-          {ownsRecipe ? <Link className="app-theme-secondary-button" href={`/recipes/${recipe.id}/edit`}><Pencil size={16} /> Edit</Link> : null}
-          {!ownsRecipe ? <form action={customizeRecipe}><button className="app-theme-secondary-button" type="submit"><CopyPlus size={16} /> Customize</button></form> : null}
-        </div>
-      }
-      maxWidthClassName="max-w-6xl"
-    >
-      <section className="recipe-detail-hero">
-        <RecipeImage alt="" height={360} priority recipe={{ id: recipe.id, imageUrl: recipe.imageUrl }} width={720} />
-        <div>
-          <dl><div><dt>Servings</dt><dd>{recipe.servings}</dd></div><div><dt>Ingredients</dt><dd>{recipe.ingredients.length}</dd></div><div><dt>Steps</dt><dd>{recipe.steps.length}</dd></div>{recipe.totalTimeMinutes ? <div><dt>Total time</dt><dd>{recipe.totalTimeMinutes} min</dd></div> : null}</dl>
-          <div className="recipe-detail-tags">{recipe.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-          <div className="recipe-detail-management">
-            {ownsRecipe ? <><form action={togglePublic}><button className="app-theme-secondary-button" type="submit"><Globe2 size={16} />{recipe.visibility === RecipeVisibility.PUBLIC ? "Make household-only" : "Make public"}</button></form>{recipe.visibility === RecipeVisibility.PUBLIC ? <p>People who save this recipe will receive future published changes.</p> : null}</> : <p><Users size={16} /> {recipe.deletedAt ? `Original removed · saved from ${authorName}` : recipe.sourceRecipeId ? `Adapted from ${authorName}` : `Shared by ${authorName}`}</p>}
-            {collections.length ? <form action={addToCollection}><select aria-label="Collection" name="collectionId" required><option value="">Choose collection</option>{collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}</select><button type="submit">Add</button></form> : <Link href="/recipes?view=collections">Create a collection</Link>}
-          </div>
-        </div>
-      </section>
+  const hasPhoto = Boolean(getSupportedRecipeImageUrl(recipe.imageUrl));
+  const componentCount = new Set([
+    ...ingredientGroups.map((g) => g.component.trim()).filter(Boolean),
+    ...stepGroups.map((g) => g.component.trim()).filter(Boolean),
+  ]).size;
+  const planHref = `/planner?${canReadLive ? "" : "view=saved&"}q=${encodeURIComponent(recipe.title)}`;
+  const trimmedNotes = recipe.notes?.trim() || null;
+  const cookingScope = makeCookingScope(userId, membership.householdId);
+  const recipeRevisionId = retainedRevision?.id ?? (!ownsRecipe ? sourceRecipe.latestRevisionId : null) ?? recipe.id;
 
-      <div className="recipe-detail-body">
-        <RecipeIngredientsClient addSelected={addSelectedToShopping} groups={ingredientGroups.map((group) => ({
-          component: group.component,
-          key: group.key,
-          ingredients: group.ingredients.map((ingredient) => ({
-            id: ingredient.id,
-            name: ingredient.name,
-            notes: ingredient.notes,
-            quantity: ingredient.quantity == null ? null : Number(ingredient.quantity),
-            unit: ingredient.unit,
-            unitId: ingredient.unitId,
-          })),
-        }))} />
-        <section className="recipe-instructions">
-          {stepGroups.map((group) => <section className="recipe-step-component" key={group.key}>
-            {stepGroups.length > 1 || group.component ? <header><h3>{group.component || "Instructions"}</h3>{group.durationMinutes ? <span><Clock3 size={14} /> {group.durationMinutes} min</span> : null}</header> : null}
-            <ol>{group.steps.map((step) => <li key={step.id}><span>{step.position}</span><div><p>{step.instruction}</p>{step.advanceNotice || step.durationMinutes ? <small>{step.advanceNotice ? <span className="advance-notice"><BellRing size={14} /> Advance notice</span> : null}{step.durationMinutes ? <span><Clock3 size={14} /> {step.durationMinutes} min</span> : null}</small> : null}</div></li>)}</ol>
-          </section>)}
-        </section>
-      </div>
-      {recipe.notes ? <section className="recipe-detail-notes"><h2>Notes</h2><p>{recipe.notes}</p></section> : null}
-    </AppPageShell>
+  return (
+    <div className="app-theme-page app-shell">
+      <AppNav cookingScope={cookingScope} currentPath="/recipes" />
+      <main className="app-content max-w-5xl">
+        <Link className="recipe-back-link" href="/recipes">← Recipes</Link>
+
+        <RecipeIngredientsClient
+          addSelected={addSelectedToShopping}
+          baseServings={recipe.servings}
+          cookingScope={cookingScope}
+          recipeRevisionId={recipeRevisionId}
+          groups={ingredientGroups.map((group) => ({
+            component: group.component,
+            key: group.key,
+            ingredients: group.ingredients.map((ingredient) => ({
+              id: ingredient.id,
+              name: ingredient.name,
+              notes: ingredient.notes,
+              quantity: ingredient.quantity == null ? null : Number(ingredient.quantity),
+              unit: ingredient.unit,
+              unitId: ingredient.unitId,
+            })),
+          }))}
+          heroMeta={
+            <>
+              <p className="recipe-detail-facts">
+                {recipe.totalTimeMinutes ? <span>{recipe.totalTimeMinutes} min</span> : null}
+                {componentCount > 1 ? <span>{componentCount} components</span> : null}
+                <span>{recipe.ingredients.length} {recipe.ingredients.length === 1 ? "ingredient" : "ingredients"}</span>
+              </p>
+              {recipe.tags.length > 0 ? (
+                <div className="recipe-detail-tags">
+                  {recipe.tags.map((tag) => <span key={tag}>{tag}</span>)}
+                </div>
+              ) : null}
+              {!ownsRecipe ? (
+                <p className="recipe-detail-attribution">
+                  <Users aria-hidden="true" size={15} />{" "}
+                  {recipe.deletedAt
+                    ? `Original removed · saved from ${authorName}`
+                    : recipe.sourceRecipeId
+                      ? `Adapted from ${authorName}`
+                      : `Shared by ${authorName}`}
+                </p>
+              ) : null}
+            </>
+          }
+          heroPhoto={
+            hasPhoto ? (
+              <div className="recipe-photo-frame">
+                <span aria-hidden="true" className="recipe-pin" />
+                <RecipeImage alt="" height={300} priority recipe={{ id: recipe.id, imageUrl: recipe.imageUrl }} width={400} />
+              </div>
+            ) : undefined
+          }
+          heroSubtitle={recipe.description?.trim() || null}
+          heroTitle={recipe.title}
+          notes={trimmedNotes}
+          planHref={planHref}
+          recipeId={recipe.id}
+          totalTimeMinutes={recipe.totalTimeMinutes}
+          secondaryActions={
+            <>
+              {!recipe.deletedAt || recipe.saves.length ? (
+                <form action={toggleSave}>
+                  <button className="app-theme-secondary-button" type="submit">
+                    <Bookmark aria-hidden="true" fill={recipe.saves.length ? "currentColor" : "none"} size={15} />
+                    {recipe.saves.length ? "Saved" : "Save"}
+                  </button>
+                </form>
+              ) : null}
+              {ownsRecipe ? (
+                <Link className="app-theme-secondary-button" href={`/recipes/${recipe.id}/edit`}>
+                  <Pencil aria-hidden="true" size={15} /> Edit
+                </Link>
+              ) : (
+                <form action={customizeRecipe}>
+                  <button className="app-theme-secondary-button" type="submit">
+                    <CopyPlus aria-hidden="true" size={15} /> Customize
+                  </button>
+                </form>
+              )}
+            </>
+          }
+          stepGroups={stepGroups.map((group) => ({
+            component: group.component,
+            durationMinutes: group.durationMinutes,
+            key: group.key,
+            steps: group.steps.map((step) => ({
+              id: step.id,
+              instruction: step.instruction,
+              durationMinutes: step.durationMinutes,
+              advanceNotice: step.advanceNotice,
+              position: step.position,
+            })),
+          }))}
+        />
+
+        <footer className="recipe-detail-footer">
+          {ownsRecipe ? (
+            <div className="recipe-detail-visibility">
+              <form action={togglePublic}>
+                <button className="app-theme-secondary-button" type="submit">
+                  <Globe2 aria-hidden="true" size={15} />
+                  {recipe.visibility === RecipeVisibility.PUBLIC ? "Make household-only" : "Make public"}
+                </button>
+              </form>
+              {recipe.visibility === RecipeVisibility.PUBLIC ? (
+                <p>People who save this recipe will receive future published changes.</p>
+              ) : null}
+            </div>
+          ) : null}
+          {collections.length ? (
+            <form action={addToCollection} className="recipe-detail-collection-form">
+              <select aria-label="Collection" defaultValue="" name="collectionId" required>
+                <option disabled value="">Add to collection…</option>
+                {collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
+              </select>
+              <button type="submit">Add</button>
+            </form>
+          ) : (
+            <Link className="recipe-detail-collection-link" href="/recipes?view=collections">Create a collection</Link>
+          )}
+        </footer>
+      </main>
+    </div>
   );
 }
