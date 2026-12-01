@@ -59,6 +59,7 @@ jobs:
           Parameters__workos_client_id: ${{ secrets.PICKNIC_WORKOS_CLIENT_ID }}
           Parameters__workos_cookie_password: ${{ secrets.PICKNIC_WORKOS_COOKIE_PASSWORD }}
           Parameters__workos_redirect_uri: ${{ vars.PICKNIC_WORKOS_REDIRECT_URI }}
+          Parameters__workos_authkit_domain: ${{ vars.PICKNIC_WORKOS_AUTHKIT_DOMAIN }}
         run: aspire publish --output-path ./aspire-output --non-interactive
 
       - name: Connect to Tailscale
@@ -90,6 +91,7 @@ jobs:
           Parameters__workos_client_id: ${{ secrets.PICKNIC_WORKOS_CLIENT_ID }}
           Parameters__workos_cookie_password: ${{ secrets.PICKNIC_WORKOS_COOKIE_PASSWORD }}
           Parameters__workos_redirect_uri: ${{ vars.PICKNIC_WORKOS_REDIRECT_URI }}
+          Parameters__workos_authkit_domain: ${{ vars.PICKNIC_WORKOS_AUTHKIT_DOMAIN }}
         run: |
           docker context create "$DOCKER_CONTEXT_NAME" --docker "host=ssh://$DEPLOY_USER@$DEPLOY_HOST"
           docker context use "$DOCKER_CONTEXT_NAME"

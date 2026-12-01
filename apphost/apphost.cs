@@ -33,15 +33,25 @@ var workosClientId = builder.AddParameter("workos-client-id");
 var workosApiKey = builder.AddParameter("workos-api-key", secret: true);
 var workosCookiePassword = builder.AddParameter("workos-cookie-password", secret: true);
 var workosRedirectUri = builder.AddParameter("workos-redirect-uri");
-var workosAuthkitDomain = builder.Configuration["Parameters:workos-authkit-domain"]
-    ?? builder.Configuration["Parameters:workos_authkit_domain"]
-    ?? "";
+var workosAuthkitDomain = builder.AddParameter("workos-authkit-domain", "", publishValueAsDefault: true);
 
 var postgres = builder.AddPostgres("postgres")
     .WithImageTag("18.7")
+    .WithEnvironment("POSTGRES_DB", "picknicdb")
     .WithLifetime(ContainerLifetime.Persistent)
     .WithDataVolume("picknic-postgres" + dataSuffix)
-    .PublishAsDockerComposeService((_, service) => service.Restart = "unless-stopped");
+    .PublishAsDockerComposeService((_, service) =>
+    {
+        service.Restart = "unless-stopped";
+        service.Healthcheck = new()
+        {
+            Test = ["CMD-SHELL", "pg_isready -U postgres -d picknicdb"],
+            Interval = "2s",
+            Timeout = "5s",
+            Retries = 15,
+            StartPeriod = "2s",
+        };
+    });
 if (builder.ExecutionContext.IsRunMode) {
     postgres.WithContainerName("picknic-postgres" + dataSuffix);
 }
@@ -60,6 +70,10 @@ var migrations = builder.AddJavaScriptApp("migrations", "../web", "prisma:migrat
         container.WithBuildArg("FINAL_STAGE", "migrations")
             .WithEntrypoint("bun")
             .WithArgs("run", "prisma:migrate:deploy");
+    })
+    .PublishAsDockerComposeService((_, service) =>
+    {
+        service.DependsOn["postgres"] = new() { Condition = "service_healthy" };
     });
 
 var web = builder.AddNextJsApp("web", "../web")
