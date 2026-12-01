@@ -35,6 +35,7 @@ var workosCookiePassword = builder.AddParameter("workos-cookie-password", secret
 var workosRedirectUri = builder.AddParameter("workos-redirect-uri");
 
 var postgres = builder.AddPostgres("postgres")
+    .WithImageTag("18.7")
     .WithLifetime(ContainerLifetime.Persistent)
     .WithDataVolume("picknic-postgres" + dataSuffix)
     .PublishAsDockerComposeService((_, service) => service.Restart = "unless-stopped");
