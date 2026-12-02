@@ -206,6 +206,7 @@ export function CookingTableClient({
                           </span>
                           <span className="cooking-ing-name">
                             {ing.name}
+                            {!item.componentLabel && ing.component ? <small> · {ing.component}</small> : null}
                             {ing.notes ? <small> · {ing.notes}</small> : null}
                           </span>
                         </button>
@@ -247,7 +248,12 @@ export function CookingTableClient({
                         >
                           <span className="cooking-step-num">{idx + 1}</span>
                           <span className="cooking-step-content">
-                            <span className="cooking-step-text">{step.instruction}</span>
+                            <span className="cooking-step-text">
+                              {!item.componentLabel && step.component ? (
+                                <span className="cooking-step-component">{step.component}: </span>
+                              ) : null}
+                              {step.instruction}
+                            </span>
                             {step.advanceNotice || step.durationMinutes ? (
                               <span className="cooking-step-meta">
                                 {step.advanceNotice ? (

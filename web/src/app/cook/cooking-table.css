@@ -373,6 +373,10 @@
   color: var(--ink);
 }
 
+.cooking-step-component {
+  font-weight: 600;
+}
+
 .cooking-step-meta {
   display: flex;
   flex-wrap: wrap;
