@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      ASPIRE_ENVIRONMENT: Development
       WORKOS_API_KEY: sk_test_ci_placeholder
       WORKOS_CLIENT_ID: client_ci_placeholder
       WORKOS_COOKIE_PASSWORD: ci-only-cookie-password-at-least-32-characters
@@ -92,13 +91,13 @@ jobs:
         run: aspire doctor --non-interactive
 
       - name: Publish Aspire artifacts
-        run: aspire publish --output-path ./aspire-output --non-interactive
+        run: aspire publish --environment Production --output-path ./aspire-output --non-interactive
 
       - name: Deploy Aspire stack with Docker
         id: aspire-deploy
         env:
           ASPIRE_CONTAINER_RUNTIME: docker
-        run: aspire deploy --environment Production --non-interactive
+        run: aspire deploy --environment Production --output-path ./aspire-deploy-output --non-interactive
 
       - name: Verify deployed database, migrations, and application
         shell: bash
@@ -118,7 +117,7 @@ jobs:
 
           migration_id="$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=migrations | sed -n '1p')"
           test -n "$migration_id"
-          test "$(docker inspect --format '{{.State.ExitCode}}' "$migration_id")" = "0"
+          test "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$migration_id")" = "exited 0"
 
           postgres_id="$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=postgres | sed -n '1p')"
           postgres_ip="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$postgres_id")"
@@ -135,14 +134,15 @@ jobs:
 
           curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 2 "http://localhost:5333/" > /dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:5333/api/recipes")" = "401"
-          curl --fail --silent --show-error "http://localhost:5333/.well-known/oauth-protected-resource/api/mcp" > /dev/null
+          curl --fail --silent --show-error "http://localhost:5333/.well-known/oauth-protected-resource/api/mcp" |
+            jq -e --arg issuer "$Parameters__workos_authkit_domain" '.resource == "http://localhost:5333/api/mcp" and .authorization_servers == [$issuer]' > /dev/null
 
       - name: Show deployed container logs on failure
         if: failure() && steps.aspire-deploy.outcome != 'skipped'
         shell: bash
         run: |
           if [ -n "${ASPIRE_COMPOSE_PROJECT:-}" ]; then
-            docker compose -p "$ASPIRE_COMPOSE_PROJECT" logs --tail 200
+            docker compose -p "$ASPIRE_COMPOSE_PROJECT" -f ./aspire-deploy-output/docker-compose.yaml --env-file ./aspire-deploy-output/.env.Production logs --tail 200
           else
             docker ps -a
           fi
@@ -152,5 +152,5 @@ jobs:
         shell: bash
         run: |
           if [ -n "${ASPIRE_COMPOSE_PROJECT:-}" ]; then
-            docker compose -p "$ASPIRE_COMPOSE_PROJECT" down -v || true
+            docker compose -p "$ASPIRE_COMPOSE_PROJECT" -f ./aspire-deploy-output/docker-compose.yaml --env-file ./aspire-deploy-output/.env.Production down -v
           fi

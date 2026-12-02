@@ -33,7 +33,7 @@ var workosClientId = builder.AddParameter("workos-client-id");
 var workosApiKey = builder.AddParameter("workos-api-key", secret: true);
 var workosCookiePassword = builder.AddParameter("workos-cookie-password", secret: true);
 var workosRedirectUri = builder.AddParameter("workos-redirect-uri");
-var workosAuthkitDomain = builder.AddParameter("workos-authkit-domain", "", publishValueAsDefault: true);
+var workosAuthkitDomain = builder.AddParameter("workos-authkit-domain").AsOptional();
 
 var postgres = builder.AddPostgres("postgres")
     .WithImageTag("18.7")
@@ -45,7 +45,7 @@ var postgres = builder.AddPostgres("postgres")
         service.Restart = "unless-stopped";
         service.Healthcheck = new()
         {
-            Test = ["CMD-SHELL", "pg_isready -U postgres -d picknicdb"],
+            Test = ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d picknicdb"],
             Interval = "2s",
             Timeout = "5s",
             Retries = 15,
