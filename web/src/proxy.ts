@@ -32,12 +32,15 @@ export const config = {
     "/home/:path*",
     "/sign-in",
     "/sign-up",
-    "/api/:path*",
+    "/api",
+    // The MCP route verifies AuthKit OAuth bearer tokens and handles its own challenge.
+    "/api/((?!mcp(?:/)?$).*)",
     "/recipes/:path*",
     "/planner/:path*",
     "/cook/:path*",
     "/shopping-list/:path*",
     "/pantry/:path*",
+    "/household/:path*",
     "/profile/:path*",
   ],
 };

@@ -19,16 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      ASPIRE_ENVIRONMENT: Development
       WORKOS_API_KEY: sk_test_ci_placeholder
       WORKOS_CLIENT_ID: client_ci_placeholder
       WORKOS_COOKIE_PASSWORD: ci-only-cookie-password-at-least-32-characters
       NEXT_PUBLIC_WORKOS_REDIRECT_URI: http://localhost:5333/callback
       WORKOS_REDIRECT_URI: http://localhost:5333/callback
+      Parameters__postgres_password: ci-postgres-password
       Parameters__workos_api_key: sk_test_ci_placeholder
       Parameters__workos_client_id: client_ci_placeholder
       Parameters__workos_cookie_password: ci-only-cookie-password-at-least-32-characters
       Parameters__workos_redirect_uri: http://localhost:5333/callback
+      Parameters__workos_authkit_domain: https://ci.authkit.app
 
     steps:
       - name: Checkout
@@ -89,25 +90,40 @@ jobs:
       - name: Diagnose Aspire environment
         run: aspire doctor --non-interactive
 
-      - name: Start Aspire
-        id: aspire-start
-        run: aspire start --apphost apphost/apphost.cs --isolated --non-interactive
+      - name: Publish Aspire artifacts
+        run: aspire publish --environment Production --output-path ./aspire-output --non-interactive
 
-      - name: Wait for Aspire database
-        run: aspire wait picknicdb --status healthy --timeout 180 --apphost apphost/apphost.cs --non-interactive
+      - name: Deploy Aspire stack with Docker
+        id: aspire-deploy
+        env:
+          ASPIRE_CONTAINER_RUNTIME: docker
+        run: aspire deploy --environment Production --output-path ./aspire-deploy-output --non-interactive
 
-      - name: Wait for web application
-        run: aspire wait web --status healthy --timeout 180 --apphost apphost/apphost.cs --non-interactive
-
-      - name: Verify Aspire database and application
+      - name: Verify deployed database, migrations, and application
         shell: bash
         run: |
-          resource_json="$(aspire describe web --format Json --apphost apphost/apphost.cs --non-interactive)"
-          database_url="$(jq -r '.resources[] | select(.displayName == "web") | .environment.PICKNICDB_URI' <<< "$resource_json")"
-          web_url="$(jq -r '.resources[] | select(.displayName == "web") | .urls[] | select(.name == "http") | .url' <<< "$resource_json")"
+          web_id="$(docker ps -q --filter label=com.docker.compose.service=web --filter publish=5333 | sed -n '1p')"
+          test -n "$web_id"
 
-          test -n "$database_url" && test "$database_url" != "null"
-          test -n "$web_url" && test "$web_url" != "null"
+          project="$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' "$web_id")"
+          test -n "$project"
+          echo "ASPIRE_COMPOSE_PROJECT=$project" >> "$GITHUB_ENV"
+
+          for service in web postgres ai-proxy; do
+            container_id="$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service" | sed -n '1p')"
+            test -n "$container_id"
+            test "$(docker inspect --format '{{.State.Status}}' "$container_id")" = "running"
+          done
+
+          migration_id="$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=migrations | sed -n '1p')"
+          test -n "$migration_id"
+          test "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$migration_id")" = "exited 0"
+
+          postgres_id="$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=postgres | sed -n '1p')"
+          postgres_ip="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$postgres_id")"
+          test -n "$postgres_ip"
+
+          database_url="postgresql://postgres:${Parameters__postgres_password}@${postgres_ip}:5432/picknicdb"
           echo "::add-mask::$database_url"
 
           (
@@ -116,13 +132,25 @@ jobs:
             DATABASE_URL="$database_url" PICKNIC_INTEGRATION_TESTS=1 bun run test:integration
           )
 
-          curl --fail --silent --show-error "$web_url/" > /dev/null
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$web_url/api/recipes")" = "401"
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 2 "http://localhost:5333/" > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:5333/api/recipes")" = "401"
+          curl --fail --silent --show-error "http://localhost:5333/.well-known/oauth-protected-resource/api/mcp" |
+            jq -e --arg issuer "$Parameters__workos_authkit_domain" '.resource == "http://localhost:5333/api/mcp" and .authorization_servers == [$issuer]' > /dev/null
 
-      - name: Show Aspire logs on failure
-        if: failure() && steps.aspire-cli.outcome == 'success' && steps.aspire-start.outcome != 'skipped'
-        run: aspire logs --tail 200 --apphost apphost/apphost.cs --non-interactive
+      - name: Show deployed container logs on failure
+        if: failure() && steps.aspire-deploy.outcome != 'skipped'
+        shell: bash
+        run: |
+          if [ -n "${ASPIRE_COMPOSE_PROJECT:-}" ]; then
+            docker compose -p "$ASPIRE_COMPOSE_PROJECT" -f ./aspire-deploy-output/docker-compose.yaml --env-file ./aspire-deploy-output/.env.Production logs --tail 200
+          else
+            docker ps -a
+          fi
 
-      - name: Stop Aspire
-        if: always() && steps.aspire-cli.outcome == 'success' && steps.aspire-start.outcome != 'skipped'
-        run: aspire stop --apphost apphost/apphost.cs --non-interactive
+      - name: Tear down deployed Aspire stack
+        if: always() && steps.aspire-deploy.outcome != 'skipped'
+        shell: bash
+        run: |
+          if [ -n "${ASPIRE_COMPOSE_PROJECT:-}" ]; then
+            docker compose -p "$ASPIRE_COMPOSE_PROJECT" -f ./aspire-deploy-output/docker-compose.yaml --env-file ./aspire-deploy-output/.env.Production down -v
+          fi

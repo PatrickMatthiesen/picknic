@@ -5,5 +5,5 @@ type PageProps = {
 };
 
 export default async function RecipesPage({ searchParams }: PageProps) {
-  return <RecipesHomeBody searchParams={searchParams} currentPath="/recipes" searchActionPath="/recipes" />;
+  return <RecipesHomeBody searchParams={searchParams} />;
 }

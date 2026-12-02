@@ -226,6 +226,7 @@ function roundMeasurement(value: number): number {
 export type FormattedMeasurement = {
   converted: boolean;
   quantity: number | null;
+  rawQuantity: number | null;
   unitId: string | null;
   unitName: string | null;
   unitSymbol: string | null;
@@ -245,6 +246,7 @@ export function formatMeasurement(
     return {
       converted: false,
       quantity: scaledQuantity === null ? null : roundMeasurement(scaledQuantity),
+      rawQuantity: scaledQuantity,
       unitId: source?.id ?? null,
       unitName: source?.name ?? null,
       unitSymbol: unitText?.trim() || null,
@@ -255,6 +257,7 @@ export function formatMeasurement(
     return {
       converted: false,
       quantity: scaledQuantity === null ? null : roundMeasurement(scaledQuantity),
+      rawQuantity: scaledQuantity,
       unitId: source.id,
       unitName: source.name,
       unitSymbol: source.symbol,
@@ -267,15 +270,18 @@ export function formatMeasurement(
     return {
       converted: false,
       quantity: roundMeasurement(scaledQuantity),
+      rawQuantity: scaledQuantity,
       unitId: source.id,
       unitName: source.name,
       unitSymbol: source.symbol,
     };
   }
 
+  const rawConverted = baseValue / target.factorToBase;
   return {
     converted: true,
-    quantity: roundMeasurement(baseValue / target.factorToBase),
+    quantity: roundMeasurement(rawConverted),
+    rawQuantity: rawConverted,
     unitId: target.id,
     unitName: target.name,
     unitSymbol: target.symbol,

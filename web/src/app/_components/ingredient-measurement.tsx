@@ -61,8 +61,8 @@ export function MeasurementPreferenceSelect({
   );
 }
 
-function UnitTerm({ name, symbol }: { name: string | null; symbol: string }) {
-  if (!name) return <span>{symbol}</span>;
+function UnitTerm({ interactive = true, name, symbol }: { interactive?: boolean; name: string | null; symbol: string }) {
+  if (!name || !interactive) return <span>{symbol}</span>;
 
   return (
     <span aria-label={`${symbol}, ${name}`} className="unit-term" tabIndex={0}>
@@ -73,12 +73,14 @@ function UnitTerm({ name, symbol }: { name: string | null; symbol: string }) {
 }
 
 export function IngredientMeasurement({
+  interactive = true,
   multiplier = 1,
   preference,
   quantity,
   unit,
   unitId,
 }: {
+  interactive?: boolean;
   multiplier?: number;
   preference: MeasurementPreference;
   quantity: number | null;
@@ -91,7 +93,7 @@ export function IngredientMeasurement({
     <span className="ingredient-measurement">
       {formatMeasurementQuantity(measurement.quantity)}
       {measurement.quantity !== null && measurement.unitSymbol ? " " : null}
-      {measurement.unitSymbol ? <UnitTerm name={measurement.unitName} symbol={measurement.unitSymbol} /> : null}
+      {measurement.unitSymbol ? <UnitTerm interactive={interactive} name={measurement.unitName} symbol={measurement.unitSymbol} /> : null}
     </span>
   );
 }

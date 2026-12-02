@@ -61,11 +61,14 @@
 
 .cooking-focus {
   align-self: start;
-  padding-block: 14px 18px;
-  border-block: 1px solid var(--divider);
+  padding: 20px 24px 22px;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  box-shadow: var(--paper-shadow);
 }
 
-#cooking-step-title { scroll-margin-top: 16px; }
+#cooking-step-title { scroll-margin-top: 84px; }
 
 .cooking-progress {
   display: flex;
@@ -237,7 +240,11 @@
 
 .cooking-ingredients {
   align-self: start;
-  border-bottom: 1px solid var(--divider);
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  box-shadow: var(--paper-shadow);
+  padding: 0 18px;
 }
 
 .cooking-ingredients summary {
@@ -327,7 +334,7 @@
   align-items: center;
   gap: 8px;
   padding-block: 4px;
-  border-bottom: 1px solid var(--divider);
+  border-bottom: 1px solid var(--rule-line);
   color: var(--ink);
   font-size: .9rem;
 }
@@ -342,7 +349,6 @@
   overflow-wrap: anywhere;
 }
 
-.cooking-ingredient-list li > small,
 .cooking-ingredient-list li small {
   display: block;
   color: var(--muted);
@@ -445,7 +451,7 @@
 
   .cooking-header { grid-area: title; }
   .cooking-focus { grid-area: focus; }
-  .cooking-ingredients { position: sticky; top: 24px; grid-area: ingredients; }
+  .cooking-ingredients { position: sticky; top: 76px; grid-area: ingredients; }
   .cooking-overview { grid-area: overview; }
 }
 
@@ -453,15 +459,28 @@
   display: block;
 }
 
-
 .cook-workspace .cook-picker-header p {
   margin: 4px 0 0;
 }
 
 .cook-workspace .cook-picker > section {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 24px 18px;
 }
 
 .cook-workspace .cook-picker > section > a {
   border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cook-workspace .cook-picker > section img {
+  aspect-ratio: 4 / 3;
+  border-radius: 5px;
+}
+
+.cook-workspace .cook-picker > section span,
+.cook-workspace .cook-picker > section strong,
+.cook-workspace .cook-picker > section small {
+  margin-inline: 0;
 }

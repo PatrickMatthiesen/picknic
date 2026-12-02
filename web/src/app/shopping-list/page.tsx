@@ -4,6 +4,7 @@ import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, P
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAppAuthContext, resolveActiveHouseholdId } from "@/lib/auth-context";
+import { makeCookingScope } from "@/lib/cooking-session";
 import { addUtcDays, getDateKey, getWeekStartUtc, parseDateKey } from "@/lib/meal-plan";
 import { prisma } from "@/lib/prisma";
 import { generateShoppingListForWeek, getShoppingListForWeek, getStandaloneShoppingList } from "@/lib/shopping-list-service";
@@ -205,13 +206,15 @@ export default async function ShoppingListPage({ searchParams }: PageProps) {
 
   return (
     <AppPageShell
+      cookingScope={makeCookingScope(userId, householdId)}
       currentPath="/shopping-list"
-      title="Shopping list"
+      title="Groceries"
       maxWidthClassName="max-w-5xl"
       headerChildren={
-        <nav className="shopping-modes" aria-label="Shopping list type">
-          <Link aria-current={!standaloneMode ? "page" : undefined} href={weeklyHref}>Weekly</Link>
+        <nav className="shopping-modes" aria-label="Groceries and pantry">
+          <Link aria-current={!standaloneMode ? "page" : undefined} href={weeklyHref}>This week</Link>
           <Link aria-current={standaloneMode ? "page" : undefined} href={standaloneHref}>Standalone</Link>
+          <Link href="/pantry">Pantry</Link>
         </nav>
       }
     >
@@ -258,7 +261,7 @@ export default async function ShoppingListPage({ searchParams }: PageProps) {
         )}
 
         {items.length === 0 ? (
-          <div className="shopping-empty">
+          <div className="paper-sheet shopping-empty">
             <ShoppingBasket aria-hidden="true" size={24} />
             <h3>Your list is empty</h3>
             <p>{standaloneMode ? "Add the first thing you need." : planExists ? "Add an item or bring in groceries from the week’s meals." : "Plan a meal to generate a weekly list, or add items to the standalone list."}</p>
@@ -270,52 +273,62 @@ export default async function ShoppingListPage({ searchParams }: PageProps) {
             {!standaloneMode && !planExists && <Link className="app-theme-primary-button shopping-action" href={planHref}>Plan meals</Link>}
           </div>
         ) : (
-          groupedItems.map(({ category, items }) => (
-            <section className="shopping-category" key={category}>
-              <h3>{category}</h3>
-              <ul>
-                {items.map((item) => {
-                  const checked = item.status === ShoppingItemStatus.BOUGHT;
-                  const skipped = item.status === ShoppingItemStatus.SKIPPED;
-                  const nextStatus = checked ? ShoppingItemStatus.PENDING : ShoppingItemStatus.BOUGHT;
-                  const amount = [item.quantity?.toString(), item.unit].filter(Boolean).join(" ");
+          <div className="paper-sheet shopping-pad">
+            <header className="paper-sheet-header">
+              <span>{standaloneMode ? "Standalone list" : `Week of ${weekLabel}`}</span>
+              <span className="paper-sheet-count">
+                {remaining} to buy{bought > 0 ? ` · ${bought} bought` : ""}
+              </span>
+            </header>
+            <div className="shopping-pad-body">
+              {groupedItems.map(({ category, items }) => (
+                <section className="shopping-category" key={category}>
+                  <h3>{category}</h3>
+                  <ul>
+                    {items.map((item) => {
+                      const checked = item.status === ShoppingItemStatus.BOUGHT;
+                      const skipped = item.status === ShoppingItemStatus.SKIPPED;
+                      const nextStatus = checked ? ShoppingItemStatus.PENDING : ShoppingItemStatus.BOUGHT;
+                      const amount = [item.quantity?.toString(), item.unit].filter(Boolean).join(" ");
 
-                  return (
-                    <li className="shopping-row" data-status={item.status} key={item.id}>
-                      <form action={toggleItemStatus} className="shopping-toggle-form">
-                        <input name="itemId" type="hidden" value={item.id} />
-                        <input name="nextStatus" type="hidden" value={nextStatus} />
-                        <button
-                          aria-describedby={`source-${item.id}`}
-                          aria-label={`Mark ${item.ingredientName}${amount ? `, ${amount},` : ""} bought`}
-                          aria-pressed={checked}
-                          className="shopping-item-toggle"
-                          type="submit"
-                        >
-                          <span aria-hidden="true" className="shopping-checkbox">{checked && <Check size={16} strokeWidth={2.6} />}</span>
-                          <span className="shopping-item-name">
-                            <span>{item.ingredientName}</span>
-                            <small id={`source-${item.id}`}>{item.source === ShoppingItemSource.AUTO ? `From recipe${item.recipeId ? "" : "s"}` : "Added manually"}{skipped ? " · Skipped" : ""}</small>
-                          </span>
-                          {amount && <span className="shopping-item-amount">{amount}</span>}
-                        </button>
-                      </form>
-                      <details className="shopping-edit">
-                        <summary aria-label={`Edit ${item.ingredientName}`} title={`Edit ${item.ingredientName}`}><Pencil aria-hidden="true" size={16} /><span className="sr-only">Edit</span></summary>
-                        <form action={updateItem} className="shopping-item-fields">
-                          <input name="itemId" type="hidden" value={item.id} />
-                          <label>Item<input className="app-theme-input" name="ingredientName" defaultValue={item.ingredientName} required /></label>
-                          <label>Quantity<input className="app-theme-input" defaultValue={item.quantity?.toString() ?? ""} name="quantity" type="number" min="0" step="0.01" /></label>
-                          <label>Unit<input className="app-theme-input" name="unit" defaultValue={item.unit ?? ""} /></label>
-                          <button className="app-theme-secondary-button shopping-action" type="submit">Save item</button>
-                        </form>
-                      </details>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
+                      return (
+                        <li className="shopping-row" data-status={item.status} key={item.id}>
+                          <form action={toggleItemStatus} className="shopping-toggle-form">
+                            <input name="itemId" type="hidden" value={item.id} />
+                            <input name="nextStatus" type="hidden" value={nextStatus} />
+                            <button
+                              aria-describedby={`source-${item.id}`}
+                              aria-label={`Mark ${item.ingredientName}${amount ? `, ${amount},` : ""} bought`}
+                              aria-pressed={checked}
+                              className="shopping-item-toggle"
+                              type="submit"
+                            >
+                              <span aria-hidden="true" className="shopping-checkbox">{checked && <Check size={15} strokeWidth={2.6} />}</span>
+                              <span className="shopping-item-name">
+                                <span>{item.ingredientName}</span>
+                                <small id={`source-${item.id}`}>{item.source === ShoppingItemSource.AUTO ? `From recipe${item.recipeId ? "" : "s"}` : "Added manually"}{skipped ? " · Skipped" : ""}</small>
+                              </span>
+                              {amount && <span className="shopping-item-amount">{amount}</span>}
+                            </button>
+                          </form>
+                          <details className="shopping-edit">
+                            <summary aria-label={`Edit ${item.ingredientName}`} title={`Edit ${item.ingredientName}`}><Pencil aria-hidden="true" size={16} /><span className="sr-only">Edit</span></summary>
+                            <form action={updateItem} className="shopping-item-fields">
+                              <input name="itemId" type="hidden" value={item.id} />
+                              <label>Item<input className="app-theme-input" name="ingredientName" defaultValue={item.ingredientName} required /></label>
+                              <label>Quantity<input className="app-theme-input" defaultValue={item.quantity?.toString() ?? ""} name="quantity" type="number" min="0" step="0.01" /></label>
+                              <label>Unit<input className="app-theme-input" name="unit" defaultValue={item.unit ?? ""} /></label>
+                              <button className="app-theme-secondary-button shopping-action" type="submit">Save item</button>
+                            </form>
+                          </details>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </div>
         )}
         {items.length > 0 && planExists && !hasStalePlan && (
           <form action={regenerateShoppingList} className="shopping-refresh">

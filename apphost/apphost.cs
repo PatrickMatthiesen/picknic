@@ -1,7 +1,7 @@
-#:package Aspire.Hosting.Docker@13.5.0-preview.1.26365.1
-#:package Aspire.Hosting.JavaScript@13.5.0-preview.1.26365.1
-#:sdk Aspire.AppHost.Sdk@13.5.0-preview.1.26365.1
-#:package Aspire.Hosting.PostgreSQL@13.5.0-preview.1.26365.1
+#:package Aspire.Hosting.Docker@17.1.0-preview.1.26574.7
+#:package Aspire.Hosting.JavaScript@17.1.0-preview.1.26574.7
+#:sdk Aspire.AppHost.Sdk@17.1.0-preview.1.26574.7
+#:package Aspire.Hosting.PostgreSQL@17.1.0-preview.1.26574.7
 #:package CommunityToolkit.Aspire.Hosting.Bun@13.1.2-beta.518
 #:package Npgsql@10.0.3
 // Npgsql@10.0.3 fixes a bug that prevents aspire from reading health of the postgres container.
@@ -33,12 +33,25 @@ var workosClientId = builder.AddParameter("workos-client-id");
 var workosApiKey = builder.AddParameter("workos-api-key", secret: true);
 var workosCookiePassword = builder.AddParameter("workos-cookie-password", secret: true);
 var workosRedirectUri = builder.AddParameter("workos-redirect-uri");
+var workosAuthkitDomain = builder.AddParameter("workos-authkit-domain").AsOptional();
 
 var postgres = builder.AddPostgres("postgres")
     .WithImageTag("18.7")
+    .WithEnvironment("POSTGRES_DB", "picknicdb")
     .WithLifetime(ContainerLifetime.Persistent)
     .WithDataVolume("picknic-postgres" + dataSuffix)
-    .PublishAsDockerComposeService((_, service) => service.Restart = "unless-stopped");
+    .PublishAsDockerComposeService((_, service) =>
+    {
+        service.Restart = "unless-stopped";
+        service.Healthcheck = new()
+        {
+            Test = ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d picknicdb"],
+            Interval = "2s",
+            Timeout = "5s",
+            Retries = 15,
+            StartPeriod = "2s",
+        };
+    });
 if (builder.ExecutionContext.IsRunMode) {
     postgres.WithContainerName("picknic-postgres" + dataSuffix);
 }
@@ -57,6 +70,10 @@ var migrations = builder.AddJavaScriptApp("migrations", "../web", "prisma:migrat
         container.WithBuildArg("FINAL_STAGE", "migrations")
             .WithEntrypoint("bun")
             .WithArgs("run", "prisma:migrate:deploy");
+    })
+    .PublishAsDockerComposeService((_, service) =>
+    {
+        service.DependsOn["postgres"] = new() { Condition = "service_healthy" };
     });
 
 var web = builder.AddNextJsApp("web", "../web")
@@ -75,6 +92,7 @@ var web = builder.AddNextJsApp("web", "../web")
     .WithEnvironment("WORKOS_API_KEY", workosApiKey)
     .WithEnvironment("WORKOS_COOKIE_PASSWORD", workosCookiePassword)
     .WithEnvironment("NEXT_PUBLIC_WORKOS_REDIRECT_URI", workosRedirectUri)
+    .WithEnvironment("WORKOS_AUTHKIT_DOMAIN", workosAuthkitDomain)
     .WaitFor(aiProxy)
     .WaitForCompletion(migrations);
 

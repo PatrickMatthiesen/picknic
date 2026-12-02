@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BellRing, Check, ChevronDown, Clock3, Minus, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, BellRing, Check, ChefHat, ChevronDown, Clock3, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IngredientMeasurement, MeasurementPreferenceSelect, useMeasurementPreference } from "@/app/_components/ingredient-measurement";
 import { RecipeImage } from "@/app/_components/recipe-image";
+import { addCookingItem, makeCookingItemId } from "@/lib/cooking-session";
 import { aggregateIngredients, groupIngredientsByComponent } from "@/lib/ingredients";
 import { getLocalDateKey } from "@/lib/meal-plan";
-import { formatMealType } from "@/lib/recipe-display";
+import { formatMealType, getSupportedRecipeImageUrl } from "@/lib/recipe-display";
 import type { RecipeSnapshotIngredient, RecipeSnapshotStep } from "@/lib/recipe-revisions";
 import { groupRecipeSteps } from "@/lib/recipe-steps";
 import { getUnitById, resolveUnambiguousUnit } from "@/lib/units";
@@ -19,7 +20,7 @@ type Ingredient = Omit<RecipeSnapshotIngredient, "position">;
 type IngredientMode = "all" | "component";
 type Step = RecipeSnapshotStep;
 type CookRecipe = { id: string; title: string; servings: number; ingredients: Ingredient[]; steps: Step[] };
-type Props = { dateKey: string; entryId: string; imageUrl: string | null; mealType: string; recipe: CookRecipe; recipeRevisionId: string; servingsOverride: number | null };
+type Props = { cookingScope: string; dateKey: string; entryId: string; imageUrl: string | null; mealType: string; recipe: CookRecipe; recipeRevisionId: string; servingsOverride: number | null };
 
 function ingredientIdentity(ingredient: Pick<Ingredient, "name" | "unit" | "unitId">): string {
   const definition = getUnitById(ingredient.unitId) ?? resolveUnambiguousUnit(ingredient.unit);
@@ -53,7 +54,7 @@ function StepDetails({ step }: { step: Step }) {
   );
 }
 
-export function CookSessionClient({ dateKey, entryId, imageUrl, mealType, recipe, recipeRevisionId, servingsOverride }: Props) {
+export function CookSessionClient({ cookingScope, dateKey, entryId, imageUrl, mealType, recipe, recipeRevisionId, servingsOverride }: Props) {
   const router = useRouter();
   const [servings, setServings] = useState(servingsOverride ?? recipe.servings);
   const [ingredientMode, setIngredientMode] = useState<IngredientMode>("all");
@@ -207,6 +208,41 @@ export function CookSessionClient({ dateKey, entryId, imageUrl, mealType, recipe
     });
   }
 
+  function openOnCookingTable() {
+    addCookingItem(
+      {
+        itemId: makeCookingItemId(recipe.id, null),
+        recipeId: recipe.id,
+        recipeRevisionId,
+        title: recipe.title,
+        componentLabel: null,
+        baseServings: recipe.servings > 0 ? recipe.servings : 1,
+        multiplier,
+        ingredients: recipe.ingredients.map((ing) => ({
+          id: ing.id,
+          name: ing.name,
+          notes: ing.notes,
+          quantity: ing.quantity,
+          unit: ing.unit,
+          unitId: ing.unitId,
+          component: ing.component ?? null,
+        })),
+        steps: [...steps]
+          .sort((left, right) => left.position - right.position)
+          .map((step) => ({
+            id: step.id,
+            position: step.position,
+            instruction: step.instruction,
+            component: step.component ?? null,
+            durationMinutes: step.durationMinutes,
+            advanceNotice: step.advanceNotice,
+          })),
+      },
+      cookingScope,
+    );
+    router.push("/cook");
+  }
+
   return (
     <section className="cooking-session">
       <header className="cooking-header">
@@ -222,13 +258,18 @@ export function CookSessionClient({ dateKey, entryId, imageUrl, mealType, recipe
               router.push(todayHref);
             }}>Meal plan</Link>
           )}
+          <button className="cooking-back" onClick={openOnCookingTable} type="button">
+            <ChefHat aria-hidden="true" size={16} /> Open on Cooking Table
+          </button>
         </nav>
         <div className="cooking-title">
           <div>
             <p className="cooking-meal">{formatMealType(mealType)}</p>
             <h1 className="recipe-title">{recipe.title}</h1>
           </div>
-          <RecipeImage alt="" height={128} loading="eager" recipe={{ id: recipe.id, imageUrl }} width={192} />
+          {getSupportedRecipeImageUrl(imageUrl) ? (
+            <RecipeImage alt="" height={128} loading="eager" recipe={{ id: recipe.id, imageUrl }} width={192} />
+          ) : null}
         </div>
       </header>
 

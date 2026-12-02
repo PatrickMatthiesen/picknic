@@ -79,8 +79,9 @@ export async function logCookedToday(input: CookLogInput): Promise<void> {
 
     const planned = recipe.plannedIn.length > 0;
     const ownLiveRecipe = recipe.householdId === householdId && recipe.deletedAt === null;
+    const publicLiveRecipe = recipe.visibility === RecipeVisibility.PUBLIC && recipe.deletedAt === null;
     if (recipeRevisionId === recipeId) {
-      if (!ownLiveRecipe && !(recipe.householdId === householdId && planned)) {
+      if (!ownLiveRecipe && !publicLiveRecipe && !(recipe.householdId === householdId && planned)) {
         throw new Error("This recipe needs an available revision.");
       }
     } else {
