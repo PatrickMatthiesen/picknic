@@ -2,7 +2,7 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -56,7 +56,8 @@
     "unrs-resolver"
   ],
   "overrides": {
-    "effect": "3.22.1"
+    "effect": "3.22.1",
+    "mysql2": "3.25.0"
   },
   "trustedDependencies": [
     "sharp",
